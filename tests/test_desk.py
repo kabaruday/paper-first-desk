@@ -35,6 +35,13 @@ def write_prices(path, closes, symbol="DEMO", source="synthetic-test"):
             prev = close
 
 
+def write_rows(path, rows):
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(["timestamp", "symbol", "open", "high", "low", "close", "volume", "source"])
+        writer.writerows(rows)
+
+
 def trending_closes(n=800):
     return [100 * (1.001 ** i) * (1 + 0.01 * math.sin(i / 9.0)) for i in range(n)]
 
@@ -64,6 +71,29 @@ class DeskTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(out["verdict"], "BLOCKED")
         self.assertTrue(any("outlier" in p for b in out["blocked"] for p in b["problems"]))
+
+    def test_check_data_blocks_out_of_order_timestamps_per_symbol(self):
+        out_of_order = os.path.join(self.dir, "out_of_order.csv")
+        write_rows(out_of_order, [
+            ["2024-01-01", "DEMO", 100, 101, 99, 100, 1000, "synthetic-test"],
+            ["2024-01-03", "DEMO", 100, 101, 99, 100, 1000, "synthetic-test"],
+            ["2024-01-02", "DEMO", 100, 101, 99, 100, 1000, "synthetic-test"],
+        ])
+        code, out = run("check-data", out_of_order)
+        self.assertEqual((code, out["verdict"]), (2, "BLOCKED"))
+        blocked_row = next(item for item in out["blocked"] if item["row"] == 2)
+        self.assertIn("timestamps out of order for DEMO", blocked_row["problems"])
+
+    def test_check_data_allows_interleaved_symbols_ordered_within_each(self):
+        interleaved = os.path.join(self.dir, "interleaved.csv")
+        write_rows(interleaved, [
+            ["2024-01-01", "AAA", 100, 101, 99, 100, 1000, "synthetic-test"],
+            ["2024-01-01", "BBB", 50, 51, 49, 50, 1000, "synthetic-test"],
+            ["2024-01-02", "AAA", 100, 101, 99, 100, 1000, "synthetic-test"],
+            ["2024-01-02", "BBB", 50, 51, 49, 50, 1000, "synthetic-test"],
+        ])
+        code, out = run("check-data", interleaved)
+        self.assertEqual((code, out["verdict"], out["rows_checked"]), (0, "CLEAN", 4))
 
     def test_check_data_blocks_empty_csv_and_empty_file(self):
         header_only = os.path.join(self.dir, "header_only.csv")

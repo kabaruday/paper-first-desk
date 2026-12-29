@@ -162,6 +162,7 @@ def cmd_check_data(args):
     blocked = []
     seen = set()
     closes_by_symbol = {}
+    last_ts_by_symbol = {}
     for i, r in enumerate(rows):
         problems = []
         key = (r.get("timestamp", ""), r.get("symbol", ""))
@@ -171,13 +172,18 @@ def cmd_check_data(args):
         if not r.get("source"):
             problems.append("missing source")
         try:
-            parse_ts(r.get("timestamp", ""))
+            ts = parse_ts(r.get("timestamp", ""))
             o, h, lo, c = (float(r[k]) for k in ("open", "high", "low", "close"))
             volume = float(r.get("volume") or 0)
         except (ValueError, KeyError):
             problems.append("unparseable timestamp or OHLCV")
             blocked.append({"row": i, "key": key, "problems": problems})
             continue
+        symbol = r.get("symbol", "")
+        previous = last_ts_by_symbol.get(symbol)
+        if previous is not None and ts < previous:
+            problems.append(f"timestamps out of order for {symbol}")
+        last_ts_by_symbol[symbol] = ts
         if min(o, h, lo, c) <= 0:
             problems.append("non-positive price")
         if h < max(o, c) or lo > min(o, c) or h < lo:
