@@ -245,6 +245,43 @@ class DeskTest(unittest.TestCase):
         self.assertLess(out["gap_score"], -2)
         self.assertEqual(out["action"], "step_down_one_level")
 
+    def test_regime_rejects_invalid_target_vol_and_periods_per_year(self):
+        cases = [
+            ("--target-vol", ("0", "-0.1", "nan", "inf", "-inf"), "finite positive number"),
+            ("--periods-per-year", ("0", "-1", "-365", "nan", "inf", "1.5"), "positive integer"),
+        ]
+        for flag, values, expected in cases:
+            for value in values:
+                with self.subTest(flag=flag, value=value):
+                    proc = subprocess.run([sys.executable, DESK, "regime",
+                                           "missing.csv", f"{flag}={value}"],
+                                          capture_output=True, text=True)
+                    self.assertNotEqual(proc.returncode, 0)
+                    self.assertIn(expected, proc.stderr)
+                    self.assertNotIn("Traceback", proc.stderr)
+
+    def test_regime_labels_calm_normal_and_wild_series(self):
+        calm_csv = os.path.join(self.dir, "calm.csv")
+        write_prices(calm_csv, [100.0 * (1.0005 ** i) for i in range(60)])
+        code, calm = run("regime", calm_csv, "--target-vol", "0.15", "--periods-per-year", "252")
+        self.assertEqual(code, 0)
+        self.assertEqual(calm["label"], "calm")
+        self.assertEqual(calm["size"], 1.0)
+
+        wild_csv = os.path.join(self.dir, "wild.csv")
+        write_prices(wild_csv, [100.0 * (1.04 if i % 2 == 0 else 0.96) for i in range(60)])
+        code, wild = run("regime", wild_csv, "--target-vol", "0.15", "--periods-per-year", "252")
+        self.assertEqual(code, 0)
+        self.assertEqual(wild["label"], "wild")
+        self.assertTrue(0 < wild["size"] < 0.5)
+
+        normal_target = wild["annualised_volatility"] * 0.75
+        code, normal = run("regime", wild_csv, "--target-vol", str(normal_target),
+                           "--periods-per-year", "252")
+        self.assertEqual(code, 0)
+        self.assertEqual(normal["label"], "normal")
+        self.assertTrue(0.5 <= normal["size"] < 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()

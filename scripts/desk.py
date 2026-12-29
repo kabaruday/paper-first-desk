@@ -681,6 +681,26 @@ def nonnegative_cost(value):
     return cost
 
 
+def positive_float(value):
+    try:
+        num = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a finite positive number") from exc
+    if not math.isfinite(num) or num <= 0:
+        raise argparse.ArgumentTypeError("must be a finite positive number")
+    return num
+
+
+def positive_int(value):
+    try:
+        num = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive integer") from exc
+    if num <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return num
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -693,8 +713,8 @@ def main(argv=None):
 
     p = sub.add_parser("regime")
     p.add_argument("csv"); p.add_argument("--symbol")
-    p.add_argument("--target-vol", type=float, default=0.15)
-    p.add_argument("--periods-per-year", type=int, default=365)
+    p.add_argument("--target-vol", type=positive_float, default=0.15)
+    p.add_argument("--periods-per-year", type=positive_int, default=365)
     p.set_defaults(fn=cmd_regime)
 
     p = sub.add_parser("backtest")
