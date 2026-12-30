@@ -182,6 +182,20 @@ class DeskTest(unittest.TestCase):
         self.assertAlmostEqual(out["costs_paid_fraction"], 0.0015, places=6)
         self.assertLess(out["total_return"], out["buyhold_total_return"])
 
+    def test_judge_rejects_invalid_inputs_before_verdict(self):
+        valid = {"trials": "10", "trades": "100", "t-stat": "4.5",
+                 "sharpe": "2", "buyhold-sharpe": "1"}
+        invalid = [("trials", "0"), ("trials", "-1"), ("trades", "-1")]
+        invalid += [(key, value) for key in ("t-stat", "sharpe", "buyhold-sharpe")
+                    for value in ("nan", "inf", "-inf")]
+        for key, value in invalid:
+            with self.subTest(key=key, value=value):
+                options = {**valid, key: value}
+                code, out = run("judge", *(f"--{k}={v}" for k, v in options.items()))
+                self.assertNotEqual(code, 0)
+                self.assertIn(key, out["error"])
+                self.assertNotIn("verdict", out)
+
     def test_judge_pass_mark_rises_and_rejects_luck(self):
         code, out = run("judge", "--t-stat", "2.5", "--trials", "1000",
                         "--sharpe", "1.2", "--buyhold-sharpe", "0.8", "--trades", "150")
