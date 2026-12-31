@@ -220,13 +220,17 @@ def cmd_check_data(args):
         if prev_ts is not None and ts < prev_ts:
             problems.append(f"timestamps out of order for {symbol}")
         last_ts_by_symbol[symbol] = ts
+        if not all(math.isfinite(x) for x in (o, h, lo, c, volume)):
+            problems.append("non-finite OHLCV")
         if min(o, h, lo, c) <= 0:
             problems.append("non-positive price")
         if h < max(o, c) or lo > min(o, c) or h < lo:
             problems.append("OHLC inconsistent")
         if volume < 0:
             problems.append("negative volume")
-        closes_by_symbol.setdefault(r.get("symbol", ""), []).append((i, key, c))
+        # Only positive finite closes have defined log returns.
+        if math.isfinite(c) and c > 0:
+            closes_by_symbol.setdefault(symbol, []).append((i, key, c))
         if problems:
             blocked.append({"row": i, "key": key, "problems": problems})
 
@@ -247,7 +251,12 @@ def cmd_check_data(args):
                 a, b = float(r["close"]), float(other[key]["close"])
             except (ValueError, KeyError):
                 continue
-            if a and abs(a - b) / a * 100 > args.tolerance_pct:
+            if not math.isfinite(a) or a <= 0:
+                continue  # Already blocked in the primary check.
+            if not math.isfinite(b) or b <= 0:
+                disagreements.append({"key": key, "problems": ["invalid second-source close"]})
+                continue
+            if abs(a - b) / a * 100 > args.tolerance_pct:
                 disagreements.append({
                     "key": key,
                     "problems": [f"sources disagree by {abs(a - b) / a * 100:.2f}% "
@@ -265,7 +274,7 @@ def cmd_check_data(args):
         items = sorted(items, key=lambda item: item[1][0])
         if len(items) < 30:
             continue
-        log_returns = [math.log(items[i][2] / items[i - 1][2])
+        log_returns = [math.log(items[i][2]) - math.log(items[i - 1][2])
                        for i in range(1, len(items))]
         med = statistics.median(log_returns)
         mad = statistics.median([abs(x - med) for x in log_returns])

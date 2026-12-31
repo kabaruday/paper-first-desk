@@ -42,6 +42,27 @@ def trending_closes(n=800):
 
 
 class DeskTest(unittest.TestCase):
+    def test_invalid_prices_cannot_pass_or_break_outlier_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "input.csv")
+            for bad in (float("nan"), float("inf"), 0, -1):
+                with self.subTest(bad=bad):
+                    write_prices(path, [10] * 30 + [bad])
+                    code, result = run("check-data", path)
+                    self.assertEqual(code, 2)
+                    self.assertEqual(result["verdict"], "BLOCKED")
+                    self.assertEqual(result["blocked"][0]["row"], 30)
+
+    def test_nonfinite_second_close_cannot_confirm_a_price(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            primary = os.path.join(tmp, "primary.csv")
+            second = os.path.join(tmp, "other.csv")
+            write_prices(primary, [10])
+            write_prices(second, [float("nan")])
+            code, result = run("check-data", primary, "--second", second)
+            self.assertEqual(code, 2)
+            self.assertTrue(result["second_source_disagreements"])
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = self.tmp.name
