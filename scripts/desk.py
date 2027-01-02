@@ -205,7 +205,9 @@ def cmd_check_data(args):
         if key in seen:
             problems.append("duplicate timestamp+symbol")
         seen.add(key)
-        if not r.get("source"):
+        if not (r.get("symbol") or "").strip():
+            problems.append("missing symbol")
+        if not (r.get("source") or "").strip():
             problems.append("missing source")
         try:
             ts = parse_ts(r.get("timestamp", ""))
