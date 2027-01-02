@@ -172,7 +172,13 @@ def cmd_check_data(args):
     if fieldnames:
         present = set(fieldnames)
         missing = [col for col in REQUIRED_DATA_COLUMNS if col not in present]
+        duplicates = [col for col in REQUIRED_DATA_COLUMNS if fieldnames.count(col) > 1]
+        problems = []
         if missing:
+            problems.append(f"missing required columns: {', '.join(missing)}")
+        if duplicates:
+            problems.append(f"duplicate required columns: {', '.join(duplicates)}")
+        if problems:
             return emit({
                 "rows_checked": 0,
                 "second_source_rows_compared": 0,
@@ -180,7 +186,7 @@ def cmd_check_data(args):
                 "blocked": [{
                     "row": None,
                     "key": None,
-                    "problems": [f"missing required columns: {', '.join(missing)}"],
+                    "problems": problems,
                 }],
                 "confirmed_outliers": [],
                 "second_source_disagreements": [],

@@ -331,6 +331,18 @@ class DeskTest(unittest.TestCase):
         self.assertLess(out["gap_score"], -2)
         self.assertEqual(out["action"], "step_down_one_level")
 
+    def test_last_close_cannot_hide_an_invalid_price(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "prices.csv")
+            with open(path, "w", newline="", encoding="utf-8") as stream:
+                stream.write("timestamp,symbol,open,high,low,close,close,volume,source\n")
+                stream.write("2024-01-01,DEMO,100,101,99,-1,100,1000,synthetic\n")
+            status, report = run("check-data", path)
+            self.assertEqual(status, 2)
+            self.assertEqual(report["verdict"], "BLOCKED")
+            self.assertEqual(report["rows_checked"], 0)
+            self.assertIn("duplicate required columns: close", report["blocked"][0]["problems"])
+
 
 if __name__ == "__main__":
     unittest.main()
