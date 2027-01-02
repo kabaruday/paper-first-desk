@@ -747,6 +747,13 @@ def positive_periods(value):
     return periods
 
 
+def nonnegative_tolerance(value):
+    tolerance = float(value)
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise argparse.ArgumentTypeError("tolerance must be finite and non-negative")
+    return tolerance
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -754,7 +761,7 @@ def main(argv=None):
     p = sub.add_parser("init"); p.add_argument("--project", required=True); p.set_defaults(fn=cmd_init)
 
     p = sub.add_parser("check-data")
-    p.add_argument("csv"); p.add_argument("--second"); p.add_argument("--tolerance-pct", type=float, default=0.5)
+    p.add_argument("csv"); p.add_argument("--second"); p.add_argument("--tolerance-pct", type=nonnegative_tolerance, default=0.5)
     p.set_defaults(fn=cmd_check_data)
 
     p = sub.add_parser("regime")
